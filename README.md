@@ -6,14 +6,19 @@ Stable Video Matting with Consistent Memory Propagation: <https://github.com/pq-
 
 Scaling Video Matting via a Learned Quality Evaluator: <https://github.com/pq-yang/MatAnyone2>
 
+Sparse Memory Propagation for Efficient High-Resolution Video Matting (MatAnyone-E): <https://github.com/Shuyun-Wang/MatAnyone-E>
+
 Download `matanyone.pth` from <https://github.com/pq-yang/MatAnyone?tab=readme-ov-file#download-model>
 
 Download `matanyone2.pth` from <https://github.com/pq-yang/MatAnyone2?tab=readme-ov-file#-inference>
+
+Download `matanyone_e.pth` (126 MB) from <https://github.com/Shuyun-Wang/MatAnyone-E/releases/tag/v1.0.0>
 
 ```bash
 checkpoint/
     matanyone.pth
     matanyone2.pth
+    matanyone_e.pth
 ```
 
 https://github.com/user-attachments/assets/f1805028-92ed-40b7-8bf5-85f1a3ddbe25
@@ -48,6 +53,13 @@ Additional Inputs for V2:
 - `r_erode` (optional): The radius for morphological erosion applied to the `foreground_mask` before processing (defaults to 0). Useful for refining rough masks.
 - `r_dilate` (optional): The radius for morphological dilation applied to the `foreground_mask` before processing (defaults to 0).
 
+### MatAnyone-E
+
+The `MatAnyone-E` node takes the same inputs as `MatAnyone2`. It is meant for high-resolution video: it matches against the full memory only where a low-resolution pass is unsure. Its authors report 14 times the speed of MatAnyone 2 at 4K, with 3.2 GB of peak GPU memory (one H200, compiled model; this node does not compile it).
+
+- The speed-up needs frames with a shorter side of at least 720 px. Smaller ones, or a `max_internal_size` under 720, run MatAnyone 2's dense matching.
+- Code and weights are under the [S-Lab License 1.0](src/matanyone_e/LICENSE): non-commercial use only.
+
 ## Credit
 
 ```cite
@@ -62,6 +74,13 @@ Additional Inputs for V2:
    title     = {{MatAnyone 2}: Scaling Video Matting via a Learned Quality Evaluator},
    author    = {Yang, Peiqing and Zhou, Shangchen and Hao, Kai and Tao, Qingyi},
    booktitle = {CVPR},
+   year      = {2026}
+}
+
+@article{wang2026matanyonee,
+   title     = {{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
+   author    = {Wang, Shuyun and Zhou, Shangchen and Yang, Peiqing and Dai, Yuekun and Yu, Xin and Loy, Chen Change},
+   journal   = {arXiv preprint arXiv:2610.35724},
    year      = {2026}
 }
 ```

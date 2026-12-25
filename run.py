@@ -22,8 +22,10 @@ from .mat_anyone2 import (
     get_matanyone2_model_cached,
     inference_matanyone2,
 )
+from .mat_anyone_e import get_matanyone_e_model_cached, inference_matanyone_e
 from .src.core.inference_core import InferenceCore
 from .src.matanyone2.inference.inference_core import InferenceCore as InferenceCore2
+from .src.matanyone_e.inference.inference_core import InferenceCore as InferenceCoreE
 
 
 class MatAnyoneVideo:
@@ -168,6 +170,10 @@ class MatAnyone2Video:
     FUNCTION = "process"
     CATEGORY = "MatAnyone"
 
+    load_model = staticmethod(get_matanyone2_model_cached)
+    inference_core = InferenceCore2
+    run_inference = staticmethod(inference_matanyone2)
+
     def process(
         self,
         src_video: torch.Tensor,
@@ -185,13 +191,13 @@ class MatAnyone2Video:
         mask = get_mask(foreground_mask, foreground_MASK)
         src_video = src_video.permute(0, 3, 1, 2)  # T C H W RGB, [0, 1]
 
-        matanyone2 = get_matanyone2_model_cached()
-        matanyone2.cfg.max_internal_size = max_internal_size
-        matanyone2.cfg.max_mem_frames = max_mem_frames
-        matanyone2.cfg.use_long_term = use_long_term
+        model = self.load_model()
+        model.cfg.max_internal_size = max_internal_size
+        model.cfg.max_mem_frames = max_mem_frames
+        model.cfg.use_long_term = use_long_term
 
-        processor = InferenceCore2(matanyone2, cfg=matanyone2.cfg)
-        phas = inference_matanyone2(
+        processor = self.inference_core(model, cfg=model.cfg)
+        phas = self.run_inference(
             src_video,
             mask,
             processor,
@@ -217,6 +223,14 @@ class MatAnyone2Video:
             out_mask_rgb,
             gb,
         )
+
+
+class MatAnyoneEVideo(MatAnyone2Video):
+    """MatAnyone-E: the MatAnyone2 node with sparse memory matching. Same inputs and outputs."""
+
+    load_model = staticmethod(get_matanyone_e_model_cached)
+    inference_core = InferenceCoreE
+    run_inference = staticmethod(inference_matanyone_e)
 
 
 class SolidColorBatched:
