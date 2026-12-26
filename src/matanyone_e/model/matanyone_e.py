@@ -10,7 +10,7 @@ from ..model.aux_modules import AuxComputer
 from ..model.utils.memory_utils import get_affinity, readout
 from ..model.transformer.object_transformer import QueryTransformer
 from ..model.transformer.object_summarizer import ObjectSummarizer
-from ..utils.tensor_utils import aggregate
+from ..utils.tensor_utils import aggregate, area_downsample
 from ..utils.device import get_default_device, safe_autocast
 
 device = get_default_device()
@@ -198,7 +198,7 @@ class MatAnyoneE(nn.Module):
                      last_mask: torch.Tensor,
                      *,
                      chunk_size: int = -1) -> torch.Tensor:
-        last_mask = F.interpolate(last_mask, size=sensory.shape[-2:], mode='area')
+        last_mask = area_downsample(last_mask, sensory.shape[-2:])
         last_others = self._get_others(last_mask)
         fused = self.pixel_fuser(pix_feat,
                                  pixel,

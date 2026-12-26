@@ -3,6 +3,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from ..model.channel_attn import CAResBlock
+from ..utils.tensor_utils import area_downsample
 
 def interpolate_groups(g: torch.Tensor, ratio: float, mode: str,
                        align_corners: bool) -> torch.Tensor:
@@ -22,11 +23,10 @@ def upsample_groups(g: torch.Tensor,
     return interpolate_groups(g, ratio, mode, align_corners)
 
 
-def downsample_groups(g: torch.Tensor,
-                      ratio: float = 1 / 2,
-                      mode: str = 'area',
-                      align_corners: bool = None) -> torch.Tensor:
-    return interpolate_groups(g, ratio, mode, align_corners)
+def downsample_groups(g: torch.Tensor, ratio: float = 1 / 2) -> torch.Tensor:
+    h, w = g.shape[-2:]
+    out = area_downsample(g.flatten(start_dim=0, end_dim=1), (int(h * ratio), int(w * ratio)))
+    return out.view(*g.shape[:2], *out.shape[1:])
 
 
 class GConv2d(nn.Conv2d):

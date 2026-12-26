@@ -18,6 +18,7 @@ from ..model.group_modules import MainToGroupDistributor, GroupFeatureFusionBloc
 from ..model.utils import resnet
 from ..model.modules import SensoryDeepUpdater, SensoryUpdater_fullscale, DecoderFeatureProcessor, MaskUpsampleBlock
 from ..utils.device import safe_autocast
+from ..utils.tensor_utils import area_downsample
 
 class UncertPred(nn.Module):
     def __init__(self, model_cfg: DictConfig):
@@ -30,7 +31,7 @@ class UncertPred(nn.Module):
         self.conv3x3_out = nn.Conv2d(32, 1, kernel_size=3, stride=1, padding=1, groups=1, bias=False, dilation=1)
     
     def forward(self, last_frame_feat: torch.Tensor, cur_frame_feat: torch.Tensor, last_mask: torch.Tensor, mem_val_diff:torch.Tensor):
-        last_mask = F.interpolate(last_mask, size=last_frame_feat.shape[-2:], mode='area')
+        last_mask = area_downsample(last_mask, last_frame_feat.shape[-2:])
         x = torch.cat([last_frame_feat, cur_frame_feat, last_mask, mem_val_diff], dim=1)
         x = self.conv1x1_v2(x)
         x = self.bn1(x)

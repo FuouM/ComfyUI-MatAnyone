@@ -55,8 +55,9 @@ Additional Inputs for V2:
 
 ### MatAnyone-E
 
-The `MatAnyone-E` node takes the same inputs as `MatAnyone2`. It is meant for high-resolution video: it matches against the full memory only where a low-resolution pass is unsure. Its authors report 14 times the speed of MatAnyone 2 at 4K, with 3.2 GB of peak GPU memory (one H200, compiled model; this node does not compile it).
+The `MatAnyone-E` node takes the same inputs as `MatAnyone2`, plus `compile_model`. It is meant for high-resolution video: it matches against the full memory only where a low-resolution pass is unsure. Its authors report 14 times the speed of MatAnyone 2 at 4K, with 3.2 GB of peak GPU memory (one H200, compiled model).
 
+- `compile_model` (optional): Compiles the model with `torch.compile`, which needs `triton`. Default is False. Each new resolution takes about a minute to compile, then frames are faster, so it pays off on long videos or repeated runs. The compiled kernels are kept in `.cache/`, which shortens the first run after a restart. The matte can differ slightly from the uncompiled one.
 - The speed-up needs frames with a shorter side of at least 720 px. Smaller ones, or a `max_internal_size` under 720, run MatAnyone 2's dense matching.
 - Code and weights are under the [S-Lab License 1.0](src/matanyone_e/LICENSE): non-commercial use only.
 

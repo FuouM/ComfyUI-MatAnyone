@@ -7,7 +7,7 @@
 
 from pathlib import Path
 
-from .utils import get_mask, get_screen
+from .utils import get_mask, get_outputs, get_screen
 
 base_dir = Path(__file__).resolve().parent
 import torch
@@ -96,25 +96,7 @@ class MatAnyoneVideo:
 
         processor = InferenceCore(matanyone, cfg=matanyone.cfg)
         phas = inference_matanyone(src_video, mask, processor, mask_frame, n_warmup)
-        out_mask = torch.cat(phas).unsqueeze(1).permute(0, 2, 3, 1)
-
-        out_mask_rgb = out_mask.repeat(1, 1, 1, 3)  # Repeat the last dimension 3 times
-        gb = torch.empty(
-            0, out_mask_rgb.shape[1], out_mask_rgb.shape[2], out_mask_rgb.shape[3]
-        )
-        if solid_color is not None:
-            # T H W C
-            src_video_hwc = src_video.permute(0, 2, 3, 1).to(out_mask_rgb.device)
-            # x H W C -> T H W C , repeat batch to match video frames
-            solid_color_batched = solid_color.repeat(
-                src_video_hwc.shape[0], 1, 1, 1
-            ).to(out_mask_rgb.device)
-            gb = out_mask_rgb * src_video_hwc + (1 - out_mask_rgb) * solid_color_batched
-
-        return (
-            out_mask_rgb,
-            gb,
-        )
+        return get_outputs(phas, src_video, solid_color)
 
 
 class MatAnyone2Video:
@@ -187,46 +169,46 @@ class MatAnyone2Video:
         max_internal_size: int = -1,
         max_mem_frames: int = 5,
         use_long_term: bool = False,
+        **load_options,
     ):
         mask = get_mask(foreground_mask, foreground_MASK)
         src_video = src_video.permute(0, 3, 1, 2)  # T C H W RGB, [0, 1]
 
-        model = self.load_model()
+        model = self.load_model(**load_options)
         model.cfg.max_internal_size = max_internal_size
         model.cfg.max_mem_frames = max_mem_frames
         model.cfg.use_long_term = use_long_term
 
-        processor = self.inference_core(model, cfg=model.cfg)
-        phas = self.run_inference(
-            src_video,
-            mask,
-            processor,
-            mask_frame=mask_frame,
-            n_warmup=n_warmup,
-            r_erode=r_erode,
-            r_dilate=r_dilate,
-        )
-        out_mask = torch.cat(phas).permute(0, 2, 3, 1)  # T H W 1 -> T H W C
-        out_mask_rgb = out_mask.repeat(1, 1, 1, 3)
-
-        gb = torch.empty(
-            0, out_mask_rgb.shape[1], out_mask_rgb.shape[2], out_mask_rgb.shape[3]
-        )
-        if solid_color is not None:
-            src_video_hwc = src_video.permute(0, 2, 3, 1).to(out_mask_rgb.device)
-            solid_color_batched = solid_color.repeat(
-                src_video_hwc.shape[0], 1, 1, 1
-            ).to(out_mask_rgb.device)
-            gb = out_mask_rgb * src_video_hwc + (1 - out_mask_rgb) * solid_color_batched
-
-        return (
-            out_mask_rgb,
-            gb,
-        )
+        try:
+            processor = self.inference_core(model, cfg=model.cfg)  # moves the model to the GPU
+            phas = self.run_inference(
+                src_video,
+                mask,
+                processor,
+                mask_frame=mask_frame,
+                n_warmup=n_warmup,
+                r_erode=r_erode,
+                r_dilate=r_dilate,
+            )
+        finally:
+            model.to("cpu")  # stays cached for the next run without holding VRAM
+        return get_outputs(phas, src_video, solid_color)
 
 
 class MatAnyoneEVideo(MatAnyone2Video):
-    """MatAnyone-E: the MatAnyone2 node with sparse memory matching. Same inputs and outputs."""
+    """MatAnyone-E: the MatAnyone2 node with sparse memory matching, and optional compilation."""
+
+    @classmethod
+    def INPUT_TYPES(s):
+        inputs = super().INPUT_TYPES()
+        inputs["optional"]["compile_model"] = (
+            "BOOLEAN",
+            {
+                "default": False,
+                "tooltip": "Faster per frame, but the first run at each resolution takes about a minute longer.",
+            },
+        )
+        return inputs
 
     load_model = staticmethod(get_matanyone_e_model_cached)
     inference_core = InferenceCoreE

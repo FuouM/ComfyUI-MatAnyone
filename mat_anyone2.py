@@ -2,6 +2,7 @@
 MatAnyone2 inference wrapper for ComfyUI.
 """
 
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ base_dir = Path(__file__).resolve().parent
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
+@lru_cache(maxsize=1)
 def get_matanyone2_model_cached():
     """Loads MatAnyone2 model from checkpoint (user must place matanyone2.pth in checkpoint/)."""
     ckpt_path = base_dir / ckpt_path_matanyone2
@@ -37,10 +39,11 @@ def warming_up2(
     for ti in range(n_warmup):
         image = repeated_frames[ti]
         if ti == 0:
-            output_prob = processor.step(image, mask_t, objects=objects)
-            output_prob = processor.step(image, first_frame_pred=True)
-        else:
-            output_prob = processor.step(image, first_frame_pred=True)
+            processor.step(image, mask_t, objects=objects, delete_buffer=False)
+        # Every warmup step sees the same frame: encode it once, drop its features after the last step
+        output_prob = processor.step(
+            image, first_frame_pred=True, delete_buffer=ti == n_warmup - 1
+        )
         if pbar is not None:
             pbar.update_absolute(pbar_start + ti, total_len)
     return output_prob

@@ -43,6 +43,14 @@ def unpad(img: torch.Tensor, pad: Iterable[int]) -> torch.Tensor:
     return img
 
 
+def area_downsample(x: torch.Tensor, size: Iterable[int]) -> torch.Tensor:
+    # F.interpolate(mode='area') is adaptive pooling; at integer ratios plain pooling does the same faster
+    (H, W), (h, w) = x.shape[-2:], size
+    if H % h == 0 and W % w == 0:
+        return F.avg_pool2d(x, (H // h, W // w))
+    return F.interpolate(x, size=(h, w), mode='area')
+
+
 # @torch.jit.script
 def aggregate(prob: torch.Tensor, dim: int) -> torch.Tensor:
     with safe_autocast(enabled=False):

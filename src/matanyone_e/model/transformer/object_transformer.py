@@ -162,7 +162,8 @@ class QueryTransformer(nn.Module):
                                                                 attn_mask,
                                                                 need_weights=need_weights)
 
-            if self.training or i <= self.num_blocks - 1 or need_weights:
+            # inference has no use for the logits and mask after the last block
+            if self.training or i < self.num_blocks - 1 or need_weights:
                 aux_logits = self.mask_pred[i + 1](pixel).squeeze(2)
                 attn_mask = self._get_aux_mask(aux_logits, selector, seg_pass=seg_pass)
                 aux_features['logits'].append(aux_logits)
